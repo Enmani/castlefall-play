@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Castlefall</title>
+  <meta name="theme-color" content="#1f1b16">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Castlefall">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="apple-touch-icon" href="./castle-180.png">
+  <link rel="icon" href="./castle-192.png">
+  <script type="module" crossorigin src="./assets/index-Ds1Ozn2v.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DbAC83dP.css">
+<script id="play-release" type="application/json">{"id":"b04bfdb8-8c57-41b2-8e5a-82907512d94a","files":{"app.webmanifest":400,"castle-180.png":4800,"castle-192.png":4699,"castle-512.png":10768,"ProcThreeTree-LICENSE.txt":1105,"assets/attack-mode-DP4u9M3K.js":43120,"assets/attack.worker-CcxtnE4Z.js":4781605,"assets/canopy-DdlQj_kw.png":724761,"assets/coast-D60OZqp_.png":633908,"assets/course.worker-B5goo5Lc.js":109786,"assets/dry-nnmTYZaE.webp":404622,"assets/grass-DwWdOjK0.webp":231836,"assets/index-DbAC83dP.css":20867,"assets/index-Ds1Ozn2v.js":1325970,"assets/layout.worker-D6SWFtFG.js":302459,"assets/limestone-DtIMpE2V.webp":191596,"assets/limestone-surface-MXd6SEbf.webp":1623838,"assets/sprigs-CwUSnnEv.png":236919,"assets/warm-DX7TEWPR.png":615933,"assets/woodland-B2lbrBh5.png":633209,"assets/woodland-Bi4KXy5u.bin":650812}}</script>
+</head>
+<body>
+  <pre id="fault" role="alert" hidden></pre>
+  <script>
+    // Shows any script error on screen, so a phone screenshot says where it failed.
+    (function () {
+      var NL = String.fromCharCode(10), box;
+      function show(text) {
+        box = box || document.getElementById('fault');
+        if (!box) return;
+        box.hidden = false;
+        box.textContent = (box.textContent ? box.textContent + NL + NL : '出错了，请截图：' + NL) + text;
+      }
+      window.addEventListener('error', function (e) {
+        var where = e.filename ? ' @ ' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno : '';
+        show((e.message || '脚本加载失败') + where);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        show('未处理的拒绝：' + (r && r.stack ? r.stack.split(NL).slice(0, 3).join(' | ') : String(r)));
+      });
+      window.showFault = show;
+    })();
+  </script>
+  <div id="view" aria-label="城墙三维场景"></div>
+
+  <canvas id="axisLabels" aria-hidden="true" hidden></canvas>
+  <button type="button" id="axisTag" aria-label="关闭轴网" hidden>轴网 2 米</button>
+  <output id="axisLength" aria-live="off" hidden></output>
+  <output id="ratio" hidden></output>
+  <output id="perf" hidden></output>
+  <p id="hint" role="status">正在加载</p>
+  <output id="stock" hidden></output>
+  <svg id="reticle" aria-hidden="true" hidden><use href="#i-target"/></svg>
+
+  <div id="handles"></div>
+  <output id="gripValue" hidden></output>
+  <div id="chips" role="toolbar" aria-label="选中物体的样式" hidden></div>
+  <div id="pop" hidden></div>
+  <div id="toast" role="status" hidden><span id="toastText"></span><button id="toastAction" type="button">撤销</button></div>
+
+  <nav id="bar" aria-label="工具">
+    <div class="seg" role="group" aria-label="模式">
+      <button type="button" id="build" aria-pressed="true"><svg aria-hidden="true"><use href="#i-fort"/></svg><span>建造</span></button>
+      <button type="button" id="attack" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-crossed"/></svg><span>攻打</span></button>
+    </div>
+    <i class="rule" aria-hidden="true"></i>
+    <div class="tools" role="group" aria-label="建造工具">
+      <button type="button" id="modeSelect" aria-pressed="false"><svg aria-hidden="true"><use href="#i-pointer"/></svg><span>选择</span></button>
+      <button type="button" id="modeWall" aria-pressed="true"><svg aria-hidden="true"><use href="#i-wall"/></svg><span>墙</span></button>
+      <button type="button" id="modeTower" aria-pressed="false"><svg aria-hidden="true"><use href="#i-castle"/></svg><span>塔</span></button>
+      <button type="button" id="modeDoor" aria-pressed="false"><svg aria-hidden="true"><use href="#i-door"/></svg><span>开门</span></button>
+    </div>
+    <i class="rule" aria-hidden="true"></i>
+    <div class="tools" role="group" aria-label="编辑与菜单">
+      <button type="button" id="undo" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>撤销</span></button>
+      <button type="button" id="redo" disabled><svg aria-hidden="true"><use href="#i-redo"/></svg><span>重做</span></button>
+      <button type="button" id="more" aria-controls="menu" aria-expanded="false" aria-label="更多"><svg aria-hidden="true"><use href="#i-more"/></svg><span>更多</span></button>
+    </div>
+    <div id="arsenal" class="tools" role="group" aria-label="攻打工具" hidden>
+      <button type="button" id="standard" aria-label="石弹 150 千克" aria-pressed="true"><svg aria-hidden="true"><use href="#i-shot"/></svg><span>石弹</span></button>
+      <button type="button" id="large" aria-label="重弹 450 千克" aria-pressed="false"><svg aria-hidden="true"><use href="#i-heavy"/></svg><span>重弹</span></button>
+      <button type="button" id="vacuum" aria-pressed="false"><svg aria-hidden="true"><use href="#i-vacuum"/></svg><span>吸尘器</span></button>
+      <button type="button" id="collect">一键回收</button>
+      <button type="button" id="sound" aria-label="破坏音效" aria-pressed="true">有声</button>
+      <button type="button" id="restore" aria-label="复原到攻打前"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>复原</span></button>
+    </div>
+  </nav>
+
+  <div id="menu" role="group" aria-label="更多选项" hidden>
+    <button type="button" class="row" id="saveFile">保存城堡文件</button>
+    <button type="button" class="row" id="openFile">打开城堡文件</button>
+    <button type="button" class="row" id="shareCastle">分享链接</button>
+    <button type="button" class="row" id="clearAll">新建空白</button>
+    <button type="button" class="row" id="ownCastle" hidden>返回本机城堡</button>
+    <button type="button" class="row" id="resetSave" hidden>恢复自动保存</button>
+    <hr>
+    <label class="row"><span>轴网</span><input type="checkbox" id="axisSwitch" role="switch"></label>
+    <label class="row"><span>格距</span><select id="gridStep">
+      <option value="1">1 米</option><option value="2" selected>2 米</option><option value="4">4 米</option>
+    </select></label>
+    <hr>
+    <label class="row"><span>进阶选项</span><input type="checkbox" id="advanced" role="switch"></label>
+    <label class="row"><span>显示画面占比</span><input type="checkbox" id="showRatio" role="switch"></label>
+    <label class="row"><span>画质</span><select id="quality">
+      <option value="auto">自动</option><option value="mobile">手机低</option><option value="balanced">手机高</option>
+      <option value="desktop">桌面高</option><option value="cinema">电影</option>
+    </select></label>
+    <label class="row" id="filmRow" hidden><span>胶片色调与颗粒</span><input type="checkbox" id="film" role="switch"></label>
+    <label class="row"><span>光线</span><select id="daylight">
+      <option value="evening">傍晚</option><option value="sunset">日落</option>
+      <option value="sunrise">日出</option><option value="morning">清晨</option><option value="overcast">阴天</option>
+      <option value="noon">正午</option><option value="cloudy">多云</option>
+    </select></label>
+    <button type="button" class="row" id="openGraphics" aria-controls="graphics"><span>高级画质</span><span aria-hidden="true">›</span></button>
+    <button type="button" class="row" id="openDebug"><span>调试面板</span><span aria-hidden="true">›</span></button>
+  </div>
+  <aside id="graphics" hidden aria-labelledby="graphicsTitle">
+    <header>
+      <h2 id="graphicsTitle">高级画质</h2>
+      <button type="button" id="resetGraphics">恢复本档</button>
+      <button type="button" id="closeGraphics">完成</button>
+    </header>
+    <p id="graphicsStatus"></p>
+    <div role="group" aria-label="调节项目" id="sheets">
+      <button type="button" aria-pressed="true" data-sheet="detail">细节</button>
+      <button type="button" aria-pressed="false" data-sheet="lighting">光照</button>
+      <button type="button" aria-pressed="false" data-sheet="lens">镜头</button>
+      <button type="button" aria-pressed="false" data-sheet="colour">胶片</button>
+    </div>
+    <div id="graphicsBody">
+      <section id="detail">
+        <div class="row" role="group" aria-label="风格">风格<span class="seg">
+          <button type="button" id="realistic" aria-pressed="true">写实</button>
+          <button type="button" id="watercolor" aria-pressed="false">水彩</button>
+        </span></div>
+        <label class="row">画质档位<select id="preset"></select></label>
+        <label class="row">渲染比例<select id="scale"></select></label>
+        <label class="row">边缘平滑<input type="checkbox" role="switch" id="smoothing"></label>
+        <label class="row">阴影精度<select id="shadow"></select></label>
+        <div id="shadowControls"></div>
+        <label class="row">近硬远柔阴影<input type="checkbox" role="switch" id="hardening"></label>
+        <label class="row">远景树林<input type="checkbox" role="switch" id="forest"></label>
+        <label class="row" id="grassRow">近处草叶<input type="checkbox" role="switch" id="grass"></label>
+        <p>切档恢复默认值，调节仅本次有效。</p>
+      </section>
+      <section id="lighting" hidden>
+        <label class="row">天气与时段<select id="weather"></select></label>
+        <div id="sunControls"></div>
+        <label class="row">天空与地面反光<input type="checkbox" role="switch" id="probe"></label>
+        <label class="row" id="indirectRow">间接光<select id="indirect"></select></label>
+        <div id="ambientControls"></div>
+        <p id="lightingNote"></p>
+      </section>
+      <section id="lens" hidden>
+        <div id="cameraControls"></div>
+        <div id="lensControls"></div>
+        <p id="lensNote"></p>
+      </section>
+      <section id="colour" hidden>
+        <label class="row" id="printRow">胶片后期<input type="checkbox" role="switch" id="useFilm"></label>
+        <div id="filmControls"></div>
+        <p id="filmNote"></p>
+      </section>
+    </div>
+  </aside>
+  <input type="file" id="castleFile" accept=".json,application/json,.txt,text/plain" hidden>
+  <dialog id="shareDialog" aria-label="分享链接">
+    <input id="shareAddress" type="url" aria-label="分享地址" readonly>
+    <form method="dialog">
+      <button type="submit">关闭</button>
+      <button type="button" id="copyShare">复制链接</button>
+    </form>
+  </dialog>
+
+  <aside id="debug" hidden aria-labelledby="debugTitle">
+    <header><h2 id="debugTitle">调试面板</h2><button type="button" id="closeDebug">关闭</button></header>
+    <section><h3>性能</h3>
+      <label class="row"><span>显示帧间隔和石块数</span><input type="checkbox" id="fps" role="switch"></label>
+      <div class="btns"><button type="button" id="walls2000">摆 2000 块</button><button type="button" id="walls5000">摆 5000 块</button><button type="button" id="walls10000">摆 1 万块</button><button type="button" id="walls15000">摆 1.5 万块</button><button type="button" id="walls20000">摆 2 万块</button><button type="button" id="walls30000">摆 3 万块</button></div>
+    </section>
+    <section><h3>显示</h3>
+      <label class="row"><span>透视石块</span><input type="checkbox" id="ghost" role="switch"></label>
+    </section>
+    <p class="note">力学、试验场景和石头生成的控件，随对应功能合并进来后出现在这里。</p>
+  </aside>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-fort" viewBox="0 0 24 24"><path d="M2 21h20M3 21V10h3v2h3V5H8V2h3v2h2V2h3v3h-1v7h3v-2h3v11M10 21v-4a2 2 0 0 1 4 0v4M12 8v2"/></symbol>
+      <symbol id="i-crossed" viewBox="0 0 24 24"><path d="m3 3 4 1 12 13-2 2L4 7zM14 20l6-6m-2 4 3 3M14 8l3-4 4-1-1 4-4 4M10 14l-5 5-2 2M4 14l6 6"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
+      <symbol id="i-shot" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M8.5 12q.5-2 2.5-2.5"/></symbol>
+      <symbol id="i-heavy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M6.5 11q.5-4 4.5-4.5M13 18q4-1 5-5"/></symbol>
+      <symbol id="i-vacuum" viewBox="0 0 24 24"><path d="M3 20v-3l6-3h6l6 3v3ZM10 14l4-10h4l-4 10M4 5h2M3 10h4"/></symbol>
+      <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4 3l16 10-7 1 4 6-3 2-4-7-5 5z"/></symbol>
+      <symbol id="i-wall" viewBox="0 0 24 24"><path d="M2 4h20v16H2zM2 9h20M2 15h20M8 4v5m8-5v5m-4 0v6m-4 0v5m8-5v5"/></symbol>
+      <symbol id="i-castle" viewBox="0 0 24 24"><path d="M4 3h4v3h2V3h4v3h2V3h4v6H4zM6 9 5 19H4v2h16v-2h-1L18 9M12 12v3"/></symbol>
+      <symbol id="i-door" viewBox="0 0 24 24"><path d="M2 21h5m10 0h5M4 21V11a8 8 0 0 1 16 0v10M7 21V11a5 5 0 0 1 10 0v10M12 3v3M4 12h3m10 0h3"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 3 3 9l6 6M3 9h12a6 6 0 0 1 0 12h-4"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 3 6 6-6 6M21 9H9a6 6 0 0 0 0 12h4"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+      <symbol id="i-top" viewBox="0 0 24 24"><path d="M3 21V9h3v3h3V9h3v3h3V9h3v3h3V9h0v12Z"/></symbol>
+      <symbol id="i-stone" viewBox="0 0 24 24"><path d="M3 9h8v5H3zM13 9h8v5h-8zM7 14h10v6H7zM3 4h12v5H3z"/></symbol>
+      <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24"><path d="m3 7 5 5-5 5Z"/><path d="m21 7-5 5 5 5Z"/><path d="M12 2v3M12 9.5v5M12 19v3"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-shape" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/></symbol>
+      <symbol id="i-roof" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M5 15h14"/></symbol>
+    </defs>
+  </svg>
+
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "Castlefall",
+  "short_name": "Castlefall",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#1f1b16",
+  "background_color": "#1f1b16",
+  "icons": [
+    { "src": "./castle-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./castle-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
